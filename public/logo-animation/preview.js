@@ -109,7 +109,7 @@ async function prepare() {
     { at: 2650, pose: 3 },
     { at: 3450, pose: 0 },
   ];
-  function animateLeaf(side, time) {
+  function animateLeaf(side, time, growth) {
     const localTime = Math.max(0, time - (side === "left" ? 110 : 0));
     const next = beats.findIndex((beat) => beat.at > localTime);
     if (next < 0) {
@@ -122,10 +122,19 @@ async function prepare() {
     const amount = to.pop ? 1 - Math.pow(1 - p, 4) : ease(p);
     const a = poses[side][from.pose].values;
     const b = poses[side][to.pose].values;
+    const coordinates = a.map((value, i) => value + (b[i] - value) * amount);
+    const rootY = 322.335;
+    const rootX = side === "right" ? 489.5 : 453.5;
     let index = 0;
     paths[side].setAttribute("d", poses[side][0].d.replace(numeric, () => {
       const i = index++;
-      return (a[i] + (b[i] - a[i]) * amount).toFixed(3);
+      const x = coordinates[i - i % 2];
+      const y = coordinates[i - i % 2 + 1];
+      // Keep the entire junction at its original width. Each leaf grows from
+      // its own outer stem edge, rather than narrowing the shared stem.
+      if (y >= rootY) return coordinates[i].toFixed(3);
+      return (i % 2 ? rootY + (y - rootY) * growth
+        : rootX + (x - rootX) * growth).toFixed(3);
     }));
   }
   render = (time) => {
@@ -141,12 +150,11 @@ async function prepare() {
     } else stem.removeAttribute("transform");
     // The bud appears only after the stem reaches its full height.
     const leafGrowth = 1 - Math.pow(1 - progress(leafTime, 520, 1160), 3);
-    leaves.setAttribute("opacity", String(ease(progress(leafTime, 520, 680))));
-    if (leafGrowth < 1) {
-      leaves.setAttribute("transform", `translate(469.5 322.335) scale(${.18 + .82 * leafGrowth} ${.08 + .92 * leafGrowth}) translate(-469.5 -322.335)`);
-    } else leaves.removeAttribute("transform");
-    animateLeaf("right", Math.max(0, leafTime));
-    animateLeaf("left", Math.max(0, leafTime));
+    // Grow continuously from zero height, keeping the joint fully opaque so
+    // neither a narrow shoulder nor a lighter seam appears above the stem.
+    leaves.setAttribute("opacity", leafTime < 520 ? "0" : "1");
+    animateLeaf("right", Math.max(0, leafTime), leafGrowth);
+    animateLeaf("left", Math.max(0, leafTime), leafGrowth);
     setStatus(time < 420 ? "いつものロゴ" : time < 1070 ? "すくっと、茎が伸びる" : leafTime < 930 ? "きゅっと、ためて" : leafTime < 1410 ? "ぽんっと、ひらく" : leafTime < 2350 ? "ぷるんと、ひと揺れ" : leafTime < 3780 ? "ふわっと、落ち着く" : "いつものロゴへ");
   };
   svg.style.visibility = 'visible';
