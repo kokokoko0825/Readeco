@@ -1,99 +1,89 @@
 import { useEffect, useState } from 'react';
-import { Animated, Image, Platform, StyleSheet, View } from 'react-native';
-import { ThemedText } from './themed-text';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import Svg, { G, Path } from 'react-native-svg';
+
+import { duration, getLogoFrame, logoData } from '@/public/logo-animation/motion';
 
 interface SplashScreenProps {
   onFinish: () => void;
 }
 
 export function CustomSplashScreen({ onFinish }: SplashScreenProps) {
-  const [fadeAnim] = useState(new Animated.Value(0));
-  const [scaleAnim] = useState(new Animated.Value(0.8));
+  const [elapsed, setElapsed] = useState(0);
+  const frame = getLogoFrame(elapsed);
 
   useEffect(() => {
-    // フェードインとスケールアニメーション
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        tension: 50,
-        friction: 7,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    let cancelled = false;
+    let finished = false;
+    let animationFrame: number;
+    const start = performance.now();
+    const finish = () => {
+      if (cancelled || finished) return;
+      finished = true;
+      cancelAnimationFrame(animationFrame);
+      clearTimeout(watchdog);
+      onFinish();
+    };
+    // Background tabs and unavailable accessibility APIs must not block startup.
+    const watchdog = setTimeout(finish, duration + 100);
+    const tick = (now: number) => {
+      if (cancelled || finished) return;
+      const time = Math.min(now - start, duration);
+      setElapsed(time);
+      if (time >= duration) finish();
+      else animationFrame = requestAnimationFrame(tick);
+    };
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      if (enabled) finish();
+    });
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (cancelled || finished) return;
+      if (enabled) finish();
+      else animationFrame = requestAnimationFrame(tick);
+    }).catch(finish);
 
-    // 2秒後にフェードアウトして終了
-    const timer = setTimeout(() => {
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }).start(() => {
-        onFinish();
-      });
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [fadeAnim, scaleAnim, onFinish]);
-
-  const backgroundColor = '#FCFAF2';
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(animationFrame);
+      clearTimeout(watchdog);
+      subscription?.remove();
+    };
+  }, [onFinish]);
 
   return (
-    <View style={[styles.container, { backgroundColor }]}>
-      <Animated.View
-        style={[
-          styles.content,
-          {
-            opacity: fadeAnim,
-            transform: [{ scale: scaleAnim }],
-          },
-        ]}>
-        {Platform.OS === 'web' ? (
-          <img
-            src="/images/Logo.svg"
-            alt="Readeco Logo"
-            style={{ width: 120, height: 120 }}
-          />
-        ) : (
-          <Image
-            source={require('@/public/images/Logo.svg')}
-            style={{ width: 120, height: 120 }}
-            resizeMode="contain"
-          />
-        )}
-        <ThemedText style={styles.appName}>Readeco</ThemedText>
-      </Animated.View>
+    <View
+      testID="startup-splash"
+      accessibilityViewIsModal
+      accessibilityLabel="Readecoを起動しています"
+      style={[styles.container, { opacity: frame.motionOpacity }]}>
+      <View style={styles.content}>
+        <Svg width={140} height={143} viewBox="0 -80 940 957" aria-hidden>
+          <G opacity={frame.motionOpacity}>
+            {logoData.book.map((path, i) => <Path key={i} {...path} />)}
+            <G opacity={frame.leafOpacity} fill="#838A2D" stroke="#838A2D">
+              <Path d={frame.rightPath} />
+              <Path d={frame.leftPath} />
+            </G>
+            <Path {...logoData.stem} transform={frame.stemTransform} />
+          </G>
+          <G opacity={frame.originalOpacity}>
+            {logoData.original.map((path, i) => <Path key={i} {...path} />)}
+          </G>
+        </Svg>
+        <Text style={styles.appName}>Readeco</Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 9999,
+    backgroundColor: '#FCFAF2',
+    zIndex: 10000,
   },
-  content: {
-    alignItems: 'center',
-    gap: 16,
-  },
-  appName: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    marginTop: 8,
-  },
-  tagline: {
-    fontSize: 16,
-    opacity: 0.7,
-  },
+  content: { alignItems: 'center', gap: 16 },
+  appName: { fontSize: 36, fontWeight: 'bold', color: '#6A4028' },
 });

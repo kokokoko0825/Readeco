@@ -56,7 +56,7 @@ test('ロールバックと再配信で確認位置を戻さない', async () =>
   assert.equal(await store.load('a'), latest + 2);
   assert.equal(await store.markSeen('a', latest), latest + 2);
   assert.equal(hasNewReleaseNotes(notes, latest + 2), false);
-  const newer = [{ ...notes[0], id: 'future', sequence: latest + 3 }, ...notes];
+  const newer = [{ ...notes[0], id: 'future', sequence: latest + 3, notification: 'badge' }, ...notes];
   assert.equal(hasNewReleaseNotes(newer, latest + 2), true);
 });
 
