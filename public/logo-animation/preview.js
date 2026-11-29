@@ -1,4 +1,4 @@
-// The original Figma paths are kept in local SVGs. Only the leaves move.
+// The stem grows first, then stays fixed while the leaves open and settle.
 const original = document.querySelector('#original');
 const svg = document.querySelector('#animation');
 const status = document.querySelector('#status');
@@ -6,7 +6,8 @@ const replay = document.querySelector('#replay');
 const pause = document.querySelector('#pause');
 const loop = document.querySelector('#loop');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const duration = 4800;
+const leafDelay = 550;
+const duration = 4800 + leafDelay;
 const ns = 'http://www.w3.org/2000/svg';
 let frame;
 let elapsed = 0;
@@ -129,12 +130,24 @@ async function prepare() {
   }
   render = (time) => {
     const enter = ease(progress(time, 200, 380));
-    const finish = ease(progress(time, 3780, 4020));
+    const leafTime = time - leafDelay;
+    const finish = ease(progress(leafTime, 3780, 4020));
     original.style.opacity = String(1 - enter + finish);
     svg.style.opacity = String(enter * (1 - finish));
-    animateLeaf("right", time);
-    animateLeaf("left", time);
-    setStatus(time < 520 ? "いつものロゴ" : time < 930 ? "きゅっと、ためて" : time < 1410 ? "ぽんっと、ひらく" : time < 2350 ? "ぷるんと、ひと揺れ" : time < 3780 ? "ふわっと、落ち着く" : "いつものロゴへ");
+    const stemGrowth = ease(progress(time, 420, 1070));
+    stem.setAttribute("opacity", String(ease(progress(time, 420, 480))));
+    if (stemGrowth < 1) {
+      stem.setAttribute("transform", `translate(469.5 812.335) scale(1 ${stemGrowth}) translate(-469.5 -812.335)`);
+    } else stem.removeAttribute("transform");
+    // The bud appears only after the stem reaches its full height.
+    const leafGrowth = 1 - Math.pow(1 - progress(leafTime, 520, 1160), 3);
+    leaves.setAttribute("opacity", String(ease(progress(leafTime, 520, 680))));
+    if (leafGrowth < 1) {
+      leaves.setAttribute("transform", `translate(469.5 322.335) scale(${.18 + .82 * leafGrowth} ${.08 + .92 * leafGrowth}) translate(-469.5 -322.335)`);
+    } else leaves.removeAttribute("transform");
+    animateLeaf("right", Math.max(0, leafTime));
+    animateLeaf("left", Math.max(0, leafTime));
+    setStatus(time < 420 ? "いつものロゴ" : time < 1070 ? "すくっと、茎が伸びる" : leafTime < 930 ? "きゅっと、ためて" : leafTime < 1410 ? "ぽんっと、ひらく" : leafTime < 2350 ? "ぷるんと、ひと揺れ" : leafTime < 3780 ? "ふわっと、落ち着く" : "いつものロゴへ");
   };
   svg.style.visibility = 'visible';
   replay.disabled = false;
