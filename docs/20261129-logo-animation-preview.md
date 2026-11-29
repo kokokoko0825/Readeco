@@ -6,8 +6,11 @@ FigmaのLogo-Animation1〜4を使用し、本と茎を固定したまま葉だ�
 
 - URL：`/logo-animation/`。`public/logo-animation/` のHTML・CSS・JavaScriptで完結する静的ページ。
 - 元素材：Figma `Qstyn8zaPsGL3xWk02iO3a` の `2001:258`、`2001:266`、`2001:274`、`2001:282`。`public/images/logo-animation/1.svg`〜`4.svg` に保存し、一時URLを実行時に参照しない。
-- Animation1を動かない本、Animation2を固定の茎として使用する。Animation4から3へのパス補間で葉を伸ばし、3から4への復帰に小さな揺れを加える。動くパスの茎部分はクリップし、葉の付け根を支点に回転する。最後は既存の `public/images/Logo.svg` をそのまま表示する。
-- Animation3の書き出しには上側33.5単位のはみ出しがある。芽の座標原点を補正して本の位置を固定する。SVGの表示領域には上側の余白を確保する。
+- Animation1を動かない本、Animation2を固定の茎として使用する。Animation3・4から左右の葉を独立したパスとして切り出し、中間形状を作成する。最後は既存の `public/images/Logo.svg` をそのまま表示する。
+- Animation3と4の本・葉の付け根の座標差33単位を補正する。SVGの表示領域は上側80単位の余白を確保する。
+- 参考：https://yuidot.net/ 。サイトのパーツの時間差や動きの緩急を参考に、「きゅっとためる → ぽんっと開く → ぷるんと弾む → ふわっと収まる」を構成する。左右の葉は110msずらす。参考サイトの素材・実装コードは使用しない。
+- 中間SVGは `public/images/logo-animation/leaves-{normal,tuck,bloom,lean-left,lean-right}.svg` の5種類。各ファイル内の `right` / `left` パスを編集できる。再生成は `node scripts/create-logo-leaf-poses.cjs`。元の4素材は変更しない。
+- 葉の先端ほど横方向の変形量を増やし、付け根の変形量はゼロにする。単純な一括回転ではなく、葉がしなる形状補間で柔らかさを出す。茎と本にはtransformもパス変更も加えない。
 - 一時停止・再開・再生し直し・繰り返しに対応する。バックグラウンドの時間は再生時間に加算しない。
 - 動きを減らす設定では自動再生・自動繰り返しをせず、元のロゴを表示する。再生ボタンから明示的に再生できる。
 - 読み込み失敗時は元のロゴとエラー文を表示する。外部通信、追加依存、秘密値、個人データへのアクセスは不要。
@@ -19,12 +22,13 @@ FigmaのLogo-Animation1〜4を使用し、本と茎を固定したまま葉だ�
 ## 確認
 
 - `pnpm run test:releases`：11件成功。
-- `pnpm run build:web`：成功。書き出されたHTMLの専用タイトル・noindex、4素材とJS/CSSの同梱、サイトマップからの除外を確認。
-- `pnpm exec eslint public/logo-animation/preview.js scripts/copy-assets.js`、`git diff --check`：成功。
+- `pnpm run build:web`：成功。書き出されたHTMLの専用タイトル・noindex、4素材と中間SVG・JS/CSSの同梱、サイトマップからの除外を確認。
+- `pnpm exec eslint public/logo-animation/preview.js scripts/create-logo-leaf-poses.cjs scripts/copy-assets.js`、`git diff --check`：成功。
 - Orcaブラウザーでデスクトップ・390×844のモバイル表示を確認。390px幅で文書幅も390px、横はみ出しなし。
 - 実時間で約1.7秒まで進むこと、一時停止中の時間が固定されること、再開後に元のロゴで終了すること、繰り返しで次の周期へ進むことを確認。
 - 動きを減らす設定の変更イベントで再生停止・元のロゴ復帰を確認（OS設定を切り替えた実機確認は未実施）。ブラウザーコンソールのエラーなし。
-- 「茎は動かさず葉だけ動かす」という修正を反映。850・1400・2180・2700・3650msで固定茎の座標と大きさが一致し、transform属性が設定されていないことを確認。
+- 「茎は動かさず葉だけ動かす」という修正を反映。500・760・1160・1410・1720・2650・3560msで本と茎のDOM・表示領域が完全に一致することを確認。実時間で左右の葉の形状が変化し、一時停止・再開・元ロゴでの終了が成功。
 - GitHub Actionsは課金問題によるアカウントロックでジョブ未開始。実装のテスト失敗ではなく、ローカルで同じ告知検証・11件のテストは成功。
+- Cloudflare Pagesのブランチプレビューは、Firebaseの公開用環境変数6件が未設定でアプリ全体のビルドに失敗している（`a7a2bc4` の配信ログで確認）。今回の静的ページ自体はFirebaseを使用しない。共有環境や本番設定は変更せず、確認はローカルページで行う。
 
 ローカルの例：`python3 -m http.server 8087 --directory public --bind 127.0.0.1` を実行し、`http://127.0.0.1:8087/logo-animation/` を開く。

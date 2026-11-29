@@ -60,70 +60,81 @@ function restart() {
 
 async function prepare() {
   // Each response is checked before parsing so an SPA fallback cannot become a logo.
-  const sources = await Promise.all([1, 2, 3, 4].map(async (number) => {
-    const response = await fetch(`/images/logo-animation/${number}.svg`);
-    if (!response.ok) throw new Error('SVG unavailable');
-    const parsed = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
-    if (parsed.documentElement.localName !== 'svg' || parsed.querySelector('parsererror')) {
-      throw new Error('Invalid SVG');
+  const poseNames = ["normal", "tuck", "bloom", "lean-left", "lean-right"];
+  const files = ["1", "2", ...poseNames.map((name) => `leaves-${name}`)];
+  const sources = await Promise.all(files.map(async (file) => {
+    const response = await fetch(`/images/logo-animation/${file}.svg`);
+    if (!response.ok) throw new Error("SVG unavailable");
+    const parsed = new DOMParser().parseFromString(await response.text(), "image/svg+xml");
+    if (parsed.documentElement.localName !== "svg" || parsed.querySelector("parsererror")) {
+      throw new Error("Invalid SVG");
     }
     return parsed.documentElement;
   }));
-  const base = document.createElementNS(ns, 'g');
+  const base = document.createElementNS(ns, "g");
+  base.id = "fixed-book";
   for (const child of sources[0].children) base.append(child.cloneNode(true));
-  svg.append(base);
   const stem = sources[1].children[3].cloneNode(true);
-  const sprout = sources[3].children[3].cloneNode(true);
-  stem.id = 'fixed-stem';
-  const leafMotion = document.createElementNS(ns, 'g');
-  leafMotion.id = 'leaves';
-  const leafClip = document.createElementNS(ns, 'clipPath');
-  leafClip.id = 'leaf-clip';
-  const clipRect = document.createElementNS(ns, 'rect');
-  clipRect.setAttribute('x', '0');
-  clipRect.setAttribute('y', '-44');
-  clipRect.setAttribute('width', '940');
-  clipRect.setAttribute('height', '368');
-  leafClip.append(clipRect);
-  const leaves = document.createElementNS(ns, 'g');
-  leaves.setAttribute('clip-path', 'url(#leaf-clip)');
-  leaves.append(sprout);
-  leafMotion.append(leaves);
-  // Draw the fixed stem last so the join remains covered as the leaves sway.
-  svg.append(leafClip, leafMotion, stem);
+  stem.id = "fixed-stem";
+  const leaves = document.createElementNS(ns, "g");
+  leaves.id = "leaves";
+  svg.append(base, leaves, stem);
 
-  // Animation3 includes a 33.5-unit top overflow; animate its origin too,
-  // keeping its leaf junction fixed throughout the morph. The animated copy's
-  // stem is clipped out; Animation2 supplies the completely static stem.
-  const largePath = sources[2].children[3].getAttribute('d');
-  const normalPath = sources[3].children[3].getAttribute('d');
-  const numbers = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
-  const large = largePath.match(numbers).map(Number);
-  const normal = normalPath.match(numbers).map(Number);
-  if (large.length !== normal.length || largePath.replace(numbers, '') !== normalPath.replace(numbers, '')) {
-    throw new Error('Incompatible sprout paths');
-  }
-  function morph(amount) {
-    let index = 0;
-    return normalPath.replace(numbers, () => {
-      const i = index++;
-      return (large[i] + (normal[i] - large[i]) * amount).toFixed(3);
+  // Each SVG is an editable pose with matching paths. Their roots never move.
+  const numeric = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
+  const paths = {};
+  const poses = {};
+  for (const side of ["right", "left"]) {
+    paths[side] = sources[2].querySelector(`#${side}`).cloneNode(true);
+    leaves.append(paths[side]);
+    poses[side] = poseNames.map((name, i) => {
+      const d = sources[i + 2].querySelector(`#${side}`).getAttribute("d");
+      return { name, d, values: d.match(numeric).map(Number) };
     });
+    const template = poses[side][0].d.replace(numeric, "");
+    if (poses[side].some((pose) => pose.d.replace(numeric, "") !== template)) {
+      throw new Error("Incompatible leaf poses");
+    }
+  }
+  const beats = [
+    { at: 0, pose: 0 },
+    { at: 520, pose: 0 },
+    { at: 760, pose: 1 }, // a little anticipation: curl in before opening
+    { at: 820, pose: 1 },
+    { at: 1160, pose: 2, pop: true },
+    { at: 1410, pose: 3 },
+    { at: 1720, pose: 4 },
+    { at: 2100, pose: 2 },
+    { at: 2650, pose: 3 },
+    { at: 3450, pose: 0 },
+  ];
+  function animateLeaf(side, time) {
+    const localTime = Math.max(0, time - (side === "left" ? 110 : 0));
+    const next = beats.findIndex((beat) => beat.at > localTime);
+    if (next < 0) {
+      paths[side].setAttribute("d", poses[side][0].d);
+      return;
+    }
+    const from = beats[Math.max(0, next - 1)];
+    const to = beats[next];
+    const p = progress(localTime, from.at, to.at);
+    const amount = to.pop ? 1 - Math.pow(1 - p, 4) : ease(p);
+    const a = poses[side][from.pose].values;
+    const b = poses[side][to.pose].values;
+    let index = 0;
+    paths[side].setAttribute("d", poses[side][0].d.replace(numeric, () => {
+      const i = index++;
+      return (a[i] + (b[i] - a[i]) * amount).toFixed(3);
+    }));
   }
   render = (time) => {
-    const disappear = ease(progress(time, 400, 740));
-    const growth = ease(progress(time, 850, 2180));
-    const settle = 1 - growth * (1 - ease(progress(time, 2350, 3650)));
-    const finish = ease(progress(time, 3850, 4100));
-    original.style.opacity = String(1 - disappear + finish);
-    svg.style.opacity = String(disappear * (1 - finish));
-    sprout.setAttribute('d', morph(settle));
-    sprout.setAttribute('transform', `translate(0 ${-33.5 * (1 - settle)})`);
-    // Pivot at the leaf junction. Nothing below it translates, scales or rotates.
-    const breeze = progress(time, 2100, 3850);
-    const angle = Math.sin(breeze * Math.PI * 3) * 2.2 * Math.sin(breeze * Math.PI) * (1 - breeze);
-    leafMotion.setAttribute('transform', `translate(469.5 322.335) rotate(${angle}) translate(-469.5 -322.335)`);
-    setStatus(time < 850 ? 'いつものロゴ' : time < 2180 ? '葉が伸びる' : time < 3850 ? 'ふわっと、ひと呼吸' : 'いつものロゴへ');
+    const enter = ease(progress(time, 200, 380));
+    const finish = ease(progress(time, 3780, 4020));
+    original.style.opacity = String(1 - enter + finish);
+    svg.style.opacity = String(enter * (1 - finish));
+    animateLeaf("right", time);
+    animateLeaf("left", time);
+    setStatus(time < 520 ? "いつものロゴ" : time < 930 ? "きゅっと、ためて" : time < 1410 ? "ぽんっと、ひらく" : time < 2350 ? "ぷるんと、ひと揺れ" : time < 3780 ? "ふわっと、落ち着く" : "いつものロゴへ");
   };
   svg.style.visibility = 'visible';
   replay.disabled = false;

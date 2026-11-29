@@ -13,7 +13,7 @@ main { min-height: 100svh; max-width: 960px; margin: auto; padding: 48px 24px; t
 .eyebrow { margin: 0 0 12px; font-family: Georgia, serif; font-size: 22px; letter-spacing: .04em; }
 h1 { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: .08em; }
 .stage { height: clamp(300px, 52svh, 520px); display: grid; place-items: center; }
-.logo { position: relative; width: min(64vw, 280px); aspect-ratio: 940 / 921; }
+.logo { position: relative; width: min(64vw, 280px); aspect-ratio: 940 / 957; }
 .logo img, .logo svg { position: absolute; display: block; width: 100%; height: auto; }
 .logo img { bottom: 0; }
 .logo svg { inset: 0; overflow: visible; visibility: hidden; }
