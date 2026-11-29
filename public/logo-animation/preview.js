@@ -1,4 +1,4 @@
-// The original Figma paths are kept in local SVGs. Only the sprout moves.
+// The original Figma paths are kept in local SVGs. Only the leaves move.
 const original = document.querySelector('#original');
 const svg = document.querySelector('#animation');
 const status = document.querySelector('#status');
@@ -74,10 +74,27 @@ async function prepare() {
   svg.append(base);
   const stem = sources[1].children[3].cloneNode(true);
   const sprout = sources[3].children[3].cloneNode(true);
-  svg.append(stem, sprout);
+  stem.id = 'fixed-stem';
+  const leafMotion = document.createElementNS(ns, 'g');
+  leafMotion.id = 'leaves';
+  const leafClip = document.createElementNS(ns, 'clipPath');
+  leafClip.id = 'leaf-clip';
+  const clipRect = document.createElementNS(ns, 'rect');
+  clipRect.setAttribute('x', '0');
+  clipRect.setAttribute('y', '-44');
+  clipRect.setAttribute('width', '940');
+  clipRect.setAttribute('height', '368');
+  leafClip.append(clipRect);
+  const leaves = document.createElementNS(ns, 'g');
+  leaves.setAttribute('clip-path', 'url(#leaf-clip)');
+  leaves.append(sprout);
+  leafMotion.append(leaves);
+  // Draw the fixed stem last so the join remains covered as the leaves sway.
+  svg.append(leafClip, leafMotion, stem);
 
   // Animation3 includes a 33.5-unit top overflow; animate its origin too,
-  // keeping the book and the root of the stem fixed throughout the morph.
+  // keeping its leaf junction fixed throughout the morph. The animated copy's
+  // stem is clipped out; Animation2 supplies the completely static stem.
   const largePath = sources[2].children[3].getAttribute('d');
   const normalPath = sources[3].children[3].getAttribute('d');
   const numbers = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
@@ -95,22 +112,18 @@ async function prepare() {
   }
   render = (time) => {
     const disappear = ease(progress(time, 400, 740));
-    const settle = ease(progress(time, 2350, 3650));
+    const growth = ease(progress(time, 850, 2180));
+    const settle = 1 - growth * (1 - ease(progress(time, 2350, 3650)));
     const finish = ease(progress(time, 3850, 4100));
     original.style.opacity = String(1 - disappear + finish);
     svg.style.opacity = String(disappear * (1 - finish));
-    const stemGrowth = ease(progress(time, 850, 1320));
-    const leafGrowth = ease(progress(time, 1280, 2180));
-    stem.setAttribute('opacity', String(time < 1280 ? 1 : 1 - ease(progress(time, 1280, 1500))));
-    stem.setAttribute('transform', `translate(469.5 812.335) scale(1 ${stemGrowth}) translate(-469.5 -812.335)`);
-    sprout.setAttribute('opacity', String(ease(progress(time, 1280, 1470))));
     sprout.setAttribute('d', morph(settle));
-    // A gentle, damped breeze, concentrated at the leaves rather than the book.
+    sprout.setAttribute('transform', `translate(0 ${-33.5 * (1 - settle)})`);
+    // Pivot at the leaf junction. Nothing below it translates, scales or rotates.
     const breeze = progress(time, 2100, 3850);
     const angle = Math.sin(breeze * Math.PI * 3) * 2.2 * Math.sin(breeze * Math.PI) * (1 - breeze);
-    const lift = Math.sin(breeze * Math.PI) * -5;
-    sprout.setAttribute('transform', `translate(469.5 ${812.835 + lift}) rotate(${angle}) scale(1 ${.6 + .4 * leafGrowth}) translate(-469.5 -812.835) translate(0 ${-33.5 * (1 - settle)})`);
-    setStatus(time < 740 ? 'いつものロゴ' : time < 1280 ? '本から、芽が伸びる' : time < 2180 ? '葉がひらく' : time < 3850 ? 'ふわっと、ひと呼吸' : 'いつものロゴへ');
+    leafMotion.setAttribute('transform', `translate(469.5 322.335) rotate(${angle}) translate(-469.5 -322.335)`);
+    setStatus(time < 850 ? 'いつものロゴ' : time < 2180 ? '葉が伸びる' : time < 3850 ? 'ふわっと、ひと呼吸' : 'いつものロゴへ');
   };
   svg.style.visibility = 'visible';
   replay.disabled = false;
