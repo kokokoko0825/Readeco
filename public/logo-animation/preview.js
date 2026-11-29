@@ -6,8 +6,8 @@ const replay = document.querySelector('#replay');
 const pause = document.querySelector('#pause');
 const loop = document.querySelector('#loop');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const leafDelay = 200;
-const duration = 1300;
+const leafDelay = 300;
+const duration = 2000;
 const ns = 'http://www.w3.org/2000/svg';
 let frame;
 let elapsed = 0;
@@ -99,14 +99,14 @@ async function prepare() {
   }
   const beats = [
     { at: 0, pose: 1 },
-    { at: 60, pose: 1 }, // a short anticipation before the leaves pop open
-    { at: 260, pose: 2, pop: true },
-    { at: 410, pose: 3 },
-    { at: 650, pose: 4 },
-    { at: 910, pose: 0 },
+    { at: 100, pose: 1 }, // a short anticipation before the leaves pop open
+    { at: 420, pose: 2, pop: true },
+    { at: 650, pose: 3 },
+    { at: 1010, pose: 4 },
+    { at: 1440, pose: 0 },
   ];
   function animateLeaf(side, time, growth) {
-    const localTime = Math.max(0, time - (side === "left" ? 40 : 0));
+    const localTime = Math.max(0, time - (side === "left" ? 60 : 0));
     const next = beats.findIndex((beat) => beat.at > localTime);
     if (next < 0) {
       paths[side].setAttribute("d", poses[side][0].d);
@@ -135,7 +135,7 @@ async function prepare() {
   }
   render = (time) => {
     const leafTime = time - leafDelay;
-    const finish = ease(progress(time, 1150, duration));
+    const finish = ease(progress(time, 1800, duration));
     original.style.opacity = String(finish);
     svg.style.opacity = String(1 - finish);
     const stemGrowth = ease(progress(time, 0, leafDelay));
@@ -143,13 +143,13 @@ async function prepare() {
       stem.setAttribute("transform", `translate(469.5 812.335) scale(1 ${stemGrowth}) translate(-469.5 -812.335)`);
     } else stem.removeAttribute("transform");
     // The bud appears only after the stem reaches its full height.
-    const leafGrowth = 1 - Math.pow(1 - progress(leafTime, 0, 260), 3);
+    const leafGrowth = 1 - Math.pow(1 - progress(leafTime, 0, 420), 3);
     // Grow continuously from zero height, keeping the joint fully opaque so
     // neither a narrow shoulder nor a lighter seam appears above the stem.
     leaves.setAttribute("opacity", leafTime < 0 ? "0" : "1");
     animateLeaf("right", Math.max(0, leafTime), leafGrowth);
     animateLeaf("left", Math.max(0, leafTime), leafGrowth);
-    setStatus(time < leafDelay ? "すくっと、茎が伸びる" : leafTime < 60 ? "きゅっと、ためて" : leafTime < 410 ? "ぽんっと、ひらく" : leafTime < 650 ? "ぷるんと、ひと揺れ" : time < 1150 ? "ふわっと、落ち着く" : "いつものロゴへ");
+    setStatus(time < leafDelay ? "すくっと、茎が伸びる" : leafTime < 100 ? "きゅっと、ためて" : leafTime < 650 ? "ぽんっと、ひらく" : leafTime < 1010 ? "ぷるんと、ひと揺れ" : time < 1800 ? "ふわっと、落ち着く" : "いつものロゴへ");
   };
   svg.style.visibility = 'visible';
   replay.disabled = false;
