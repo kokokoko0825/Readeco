@@ -1,0 +1,33 @@
+:root {
+  color-scheme: light;
+  --paper: #fcfaf2;
+  --primary: #6a4028;
+  --accent: #838a2d;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  color: var(--primary);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { min-height: 100svh; max-width: 960px; margin: auto; padding: 48px 24px; text-align: center; }
+.eyebrow { margin: 0 0 12px; font-family: Georgia, serif; font-size: 22px; letter-spacing: .04em; }
+h1 { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: .08em; }
+.stage { height: clamp(300px, 52svh, 520px); display: grid; place-items: center; }
+.logo { position: relative; width: min(64vw, 280px); aspect-ratio: 940 / 957; }
+.logo img, .logo svg { position: absolute; display: block; width: 100%; height: auto; }
+.logo img { bottom: 0; }
+.logo svg { inset: 0; overflow: visible; visibility: hidden; }
+.status { min-height: 22px; margin: 0 0 24px; font-size: 13px; color: #716953; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+button { min-height: 44px; padding: 10px 20px; border: 1px solid var(--primary); border-radius: 24px; color: var(--paper); background: var(--primary); font: inherit; font-size: 13px; cursor: pointer; }
+button.secondary { color: var(--primary); background: transparent; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+label { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; font-size: 13px; cursor: pointer; }
+input { width: 16px; height: 16px; accent-color: var(--accent); }
+.caption { margin: 28px 0 0; font-size: 12px; line-height: 1.8; color: #716953; }
+@media (max-width: 480px) {
+  main { padding: 32px 20px; }
+  .stage { height: 46svh; min-height: 280px; }
+  .controls { gap: 10px; }
+}

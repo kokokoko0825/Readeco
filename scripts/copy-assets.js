@@ -176,6 +176,8 @@ function updateHtmlFiles() {
   findHtmlFiles(distDir);
 
   htmlFiles.forEach((htmlFile) => {
+    // 独立したロゴ確認ページは専用のタイトル・noindexを維持する。
+    if (path.relative(distDir, htmlFile).split(path.sep)[0] === 'logo-animation') return;
     let content = fs.readFileSync(htmlFile, 'utf8');
 
     // ページのパスを取得
@@ -366,6 +368,7 @@ function createSitemap() {
     const files = fs.readdirSync(dir);
     files.forEach((file) => {
       const filePath = path.join(dir, file);
+      if (filePath === path.join(distDir, 'logo-animation')) return;
       const stat = fs.statSync(filePath);
       if (stat.isDirectory()) {
         findHtmlFiles(filePath, baseDir);

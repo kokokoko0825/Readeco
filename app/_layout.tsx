@@ -3,8 +3,8 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 
@@ -26,7 +26,8 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const [showCustomSplash, setShowCustomSplash] = useState(Platform.OS === 'web');
+  const [showCustomSplash, setShowCustomSplash] = useState(true);
+  const finishSplash = useCallback(() => setShowCustomSplash(false), []);
   const [deferredInstallEvent, setDeferredInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
 
   // アイコンフォントを読み込む
@@ -36,20 +37,7 @@ export default function RootLayout() {
     ...MaterialCommunityIcons.font,
   });
 
-  // Webプラットフォームでフォントが読み込まれるまで待つ
-  useEffect(() => {
-    if (Platform.OS === 'web') {
-      // WebではuseFontsがすぐに解決されることがあるが、
-      // 実際のフォント読み込みを確認するため、少し待機
-      if (fontsLoaded || fontError) {
-        SplashScreen.hideAsync();
-      }
-    } else {
-      if (fontsLoaded || fontError) {
-        SplashScreen.hideAsync();
-      }
-    }
-  }, [fontsLoaded, fontError]);
+  const fontsReady = fontsLoaded || !!fontError;
 
   // Register a basic service worker for PWA capabilities on web
   useEffect(() => {
@@ -141,37 +129,43 @@ export default function RootLayout() {
     }
   };
 
-  // フォントが読み込まれるまで何も表示しない
-  if (!fontsLoaded && !fontError) {
-    return null;
-  }
-
   return (
-    <GestureHandlerRootView style={styles.gestureRoot}>
+    <GestureHandlerRootView style={styles.gestureRoot} onLayout={() => { void SplashScreen.hideAsync(); }}>
       <AuthProvider>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <ReleaseNotesProvider>
-            <AuthGuard>
-              <Stack>
-                <Stack.Screen name="auth" options={{ headerShown: false }} />
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="(modals)" options={{ headerShown: false }} />
-                <Stack.Screen name="book/[id]" options={{ headerShown: false }} />
-                <Stack.Screen name="updates" options={{ headerShown: false }} />
-              </Stack>
-              <StatusBar style="auto" />
-            </AuthGuard>
-          {Platform.OS === 'web' && deferredInstallEvent && (
-            <View style={styles.installBanner}>
-              <Text style={styles.installText}>アプリをインストールできます</Text>
-              <Pressable style={styles.installButton} onPress={handleInstall}>
-                <Text style={styles.installButtonText}>インストール</Text>
-              </Pressable>
+            <View
+              ref={(node) => {
+                if (Platform.OS === 'web' && node) (node as unknown as HTMLElement).inert = showCustomSplash;
+              }}
+              style={[styles.gestureRoot, { pointerEvents: showCustomSplash ? 'none' : 'auto' }]}
+              accessibilityElementsHidden={showCustomSplash}
+              importantForAccessibility={showCustomSplash ? 'no-hide-descendants' : 'auto'}
+              aria-hidden={showCustomSplash}>
+              {fontsReady ? (
+                <AuthGuard>
+                  <Stack>
+                    <Stack.Screen name="auth" options={{ headerShown: false }} />
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="(modals)" options={{ headerShown: false }} />
+                    <Stack.Screen name="book/[id]" options={{ headerShown: false }} />
+                    <Stack.Screen name="updates" options={{ headerShown: false }} />
+                  </Stack>
+                  <StatusBar style="auto" />
+                </AuthGuard>
+              ) : (
+                <View style={styles.loading}><ActivityIndicator color="#6A4028" /></View>
+              )}
+              {Platform.OS === 'web' && deferredInstallEvent && (
+                <View style={styles.installBanner}>
+                  <Text style={styles.installText}>アプリをインストールできます</Text>
+                  <Pressable style={styles.installButton} onPress={handleInstall}>
+                    <Text style={styles.installButtonText}>インストール</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
-          )}
-          {showCustomSplash && (
-            <CustomSplashScreen onFinish={() => setShowCustomSplash(false)} />
-          )}
+            {showCustomSplash && <CustomSplashScreen onFinish={finishSplash} />}
           </ReleaseNotesProvider>
         </ThemeProvider>
       </AuthProvider>
@@ -183,6 +177,7 @@ const styles = StyleSheet.create({
   gestureRoot: {
     flex: 1,
   },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FCFAF2' },
   installBanner: {
     position: 'fixed',
     bottom: 16,

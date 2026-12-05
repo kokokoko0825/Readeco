@@ -1,5 +1,18 @@
 [
   {
+    "id": "20261129-growing-logo-splash",
+    "sequence": 9,
+    "title": "起動時のロゴアニメーションを新しくしました",
+    "date": "2026-12-05",
+    "notification": "none",
+    "changes": [
+      {
+        "type": "improved",
+        "text": "アプリの起動時に、本から芽が育つ短いロゴアニメーションが表示されるようになりました。端末の「動きを減らす」設定にも対応しています。"
+      }
+    ]
+  },
+  {
     "id": "20261125-release-history",
     "sequence": 8,
     "title": "更新履歴をいつでも確認できるようになりました",

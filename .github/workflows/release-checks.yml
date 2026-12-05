@@ -22,3 +22,5 @@ jobs:
       # Node 24のTypeScript型除去と組み込みテストを使い、依存・秘密値なしで検証する。
       - run: node scripts/check-release-notes.cjs
       - run: node --test tests/release-notes.cjs
+      - name: Logo animation
+        run: node --test tests/logo-animation.cjs
