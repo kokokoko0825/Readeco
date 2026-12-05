@@ -98,3 +98,5 @@ pnpm run release:notes 20261125-release-history /tmp/readeco-release.md
 本番失敗時はタグ・Releaseだけ先に公開しない。Releaseの作成のみ失敗したら同じタグ・同じSHAで再実行し、既存タグを別コミットへ動かさない。mainへ連続pushした場合は、実際に本番へ配信されたコミットと包含する変更を確認する。ロールバックは既存の配信手順で旧ビルドを戻し、旧版の告知だけが表示される状態にする。
 
 この実装では本番配信やタグ発行をActionsで自動化していない。Cloudflareの接続先・本番ブランチ等の管理設定を確認せずに、第二のデプロイ経路や新しい秘密値を追加しない。
+
+Cloudflare Pagesの本番とプレビューの環境変数は別に管理する。例えば本番だけにFirebase設定がある場合、PRプレビューでは静的生成時に設定不足で失敗する。プレビューにも必須の `EXPO_PUBLIC_FIREBASE_*` 6項目と、Googleログイン用の `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` を登録し、対象コミットを再ビルドする。値は承認された `.env` 等からCloudflareの暗号化環境変数へ登録し、リポジトリ・変更記録・ログへ書かない。`EXPO_PUBLIC_*` は配信されるクライアントコードに含まれるため、管理者用の秘密鍵などは登録しない。プレビュー専用Firebaseを用意していない場合は既存Firebaseへ接続するため、動作確認で本番データを不用意に変更しない。
